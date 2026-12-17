@@ -24,6 +24,23 @@ describe("API response mapping", () => {
     }));
   });
 
+  it("maps offices with their time zones and the same office names as rooms", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_MODE", "api");
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "http://localhost:5078");
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify([
+      { id: 1, code: "WAW", name: "Warszawa", time_zone: "Europe/Warsaw", opens_at: "08:00", closes_at: "20:00" },
+      { id: 2, code: "LIS", name: "Lisboa", time_zone: "Europe/Lisbon", opens_at: "08:00", closes_at: "20:00" },
+    ]), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { getOffices } = await import("./index");
+    await expect(getOffices()).resolves.toEqual([
+      { id: "1", code: "WAW", name: "Warszawa", timeZone: "Europe/Warsaw" },
+      { id: "2", code: "LIS", name: "Lizbona", timeZone: "Europe/Lisbon" },
+    ]);
+    expect(fetchMock).toHaveBeenCalledWith("http://localhost:5078/offices", expect.anything());
+  });
+
   it("maps bookings, availability and created booking responses", async () => {
     vi.stubEnv("NEXT_PUBLIC_API_MODE", "api");
     vi.stubEnv("NEXT_PUBLIC_API_URL", "http://localhost:5078");
