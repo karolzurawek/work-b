@@ -183,6 +183,32 @@ public sealed class RoomsWeeklyBookingCountTests
         Assert.That(counts[1], Is.EqualTo(expected));
     }
 
+    [Test]
+    public async Task Availability_omits_booking_that_ended_at_local_midnight_before_the_day()
+    {
+        using var app = new ApiFactory();
+        using var client = CreateClient(app);
+        await ReplaceBookings(
+            app,
+            // Warsaw 2026-12-02 starts at 2026-12-01T23:00Z (00:00 CET).
+            Booking(1, "2026-12-01T21:00:00Z", "2026-12-01T23:00:00Z"),
+            Booking(1, "2026-12-02T09:00:00Z", "2026-12-02T10:00:00Z")
+        );
+
+        var slots = await client.GetFromJsonAsync<JsonElement[]>(
+            "/rooms/1/availability?date=2026-12-02"
+        );
+
+        Assert.That(
+            slots!.Select(s => DateTimeOffset.Parse(
+                s.GetProperty("startsAtUtc").GetString()!,
+                null,
+                System.Globalization.DateTimeStyles.AssumeUniversal
+            )),
+            Is.EqualTo(new[] { DateTimeOffset.Parse("2026-12-02T09:00:00Z") })
+        );
+    }
+
     private static HttpClient CreateClient(ApiFactory app)
     {
         var client = app.CreateClient();
